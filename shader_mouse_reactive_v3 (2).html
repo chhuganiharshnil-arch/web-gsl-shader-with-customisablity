@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShaderPortal — Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --glass:rgba(255,255,255,0.52);
+  --glass-border:rgba(0,0,0,0.07);
+  --text:#171717;
+  --text2:#737373;
+  --text3:#a3a3a3;
+  --bg-pill:rgba(0,0,0,0.05);
+  --bg-pill-h:rgba(0,0,0,0.09);
+  --active:#171717;
+  --active-text:#fff;
+  --radius:16px;
+  --radius-sm:10px;
+  --font:'Plus Jakarta Sans',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;font-family:var(--font);background:#f0eff0;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:1}
+
+/* Glass panels */
+.glass{
+  background:var(--glass);
+  backdrop-filter:blur(28px) saturate(1.6);
+  -webkit-backdrop-filter:blur(28px) saturate(1.6);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius);
+}
+
+/* Header */
+#header{
+  position:fixed;top:0;left:0;right:0;z-index:20;
+  padding:18px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  pointer-events:none;
+}
+#logo{display:flex;align-items:center;gap:10px;pointer-events:auto}
+#logo-mark{width:24px;height:24px;border-radius:6px;background:var(--text);display:flex;align-items:center;justify-content:center}
+#logo-mark svg{width:12px;height:12px;fill:#fff}
+#logo h1{font-size:13px;font-weight:600;letter-spacing:-0.3px;color:var(--text)}
+#logo-badge{font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:0.5px;color:var(--text3);background:var(--bg-pill);padding:3px 8px;border-radius:20px}
+
+/* Mouse tracker top-right */
+#tracker{
+  position:fixed;top:18px;right:28px;z-index:20;
+  display:flex;gap:6px;align-items:center;pointer-events:none;
+}
+.tracker-pill{
+  font-family:var(--mono);font-size:10px;font-weight:500;
+  background:var(--glass);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--glass-border);
+  border-radius:20px;padding:4px 10px;color:var(--text2);
+  display:flex;align-items:center;gap:5px;
+}
+.tracker-pill b{color:var(--text);font-weight:600}
+
+/* LEFT: Shader Browser */
+#shader-browser{
+  position:fixed;top:80px;left:20px;bottom:20px;
+  width:230px;z-index:20;
+  display:flex;flex-direction:column;gap:0;
+  padding:16px 12px;
+  overflow:hidden;
+}
+#sb-label{font-size:9px;font-weight:600;letter-spacing:0.9px;text-transform:uppercase;color:var(--text3);padding:0 4px;margin-bottom:10px}
+#shader-list{display:flex;flex-direction:column;gap:3px;overflow-y:auto;flex:1;padding-right:2px}
+#shader-list::-webkit-scrollbar{width:3px}
+#shader-list::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.12);border-radius:2px}
+.s-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;border-radius:var(--radius-sm);
+  cursor:pointer;transition:all 0.15s;
+  border:1px solid transparent;
+}
+.s-item:hover{background:rgba(0,0,0,0.04)}
+.s-item.active{background:var(--active);border-color:transparent}
+.s-item.active .s-name,.s-item.active .s-tag{color:#fff}
+.s-item.active .s-dot{opacity:0.6}
+.s-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.s-info{flex:1;min-width:0}
+.s-name{font-size:12px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1}
+.s-tag{font-size:10px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+
+/* RIGHT: Control Deck */
+#deck{
+  position:fixed;top:80px;right:20px;bottom:20px;
+  width:270px;z-index:20;
+  padding:18px 16px;
+  display:flex;flex-direction:column;gap:0;
+  overflow-y:auto;
+}
+#deck::-webkit-scrollbar{width:3px}
+#deck::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.1);border-radius:2px}
+.deck-header{margin-bottom:16px}
+.deck-title{font-size:13px;font-weight:600;color:var(--text);letter-spacing:-0.2px}
+.deck-sub{font-size:11px;color:var(--text3);margin-top:3px;line-height:1.5}
+
+/* Controls */
+.ctrl-block{margin-bottom:16px}
+.ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.ctrl-name{font-size:11px;font-weight:500;color:var(--text)}
+.ctrl-val{font-family:var(--mono);font-size:10px;color:var(--text3);font-weight:500}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:3px;
+  background:rgba(0,0,0,0.08);
+  border-radius:2px;outline:none;cursor:pointer;
+  display:block;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:13px;height:13px;
+  border-radius:50%;background:var(--text);
+  cursor:pointer;transition:transform 0.1s;
+  border:2px solid rgba(255,255,255,0.8);
+  box-shadow:0 0 0 1px rgba(0,0,0,0.15);
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25)}
+
+/* Divider */
+.divider{border:none;border-top:1px solid rgba(0,0,0,0.06);margin:14px 0}
+
+/* Presets */
+.preset-label{font-size:9px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;display:block}
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.preset-btn{
+  padding:7px 6px;border-radius:8px;border:1px solid rgba(0,0,0,0.07);
+  background:rgba(0,0,0,0.03);font-family:var(--font);
+  font-size:10px;font-weight:500;color:var(--text2);
+  cursor:pointer;transition:all 0.12s;text-align:center;line-height:1.3;
+}
+.preset-btn:hover{background:rgba(0,0,0,0.07);color:var(--text)}
+.preset-btn .p-name{display:block;font-weight:600;font-size:10px}
+.preset-btn .p-tag{display:block;font-size:9px;color:var(--text3);margin-top:1px;font-family:var(--mono)}
+
+/* BOTTOM: Mouse tracker bar */
+#bottom-bar{
+  position:fixed;bottom:20px;left:280px;right:310px;
+  z-index:20;padding:12px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.stat{display:flex;flex-direction:column;gap:2px;align-items:center}
+.stat-label{font-size:9px;font-weight:600;letter-spacing:0.7px;text-transform:uppercase;color:var(--text3);font-family:var(--mono)}
+.stat-val{font-size:13px;font-weight:600;color:var(--text);font-family:var(--mono);letter-spacing:-0.5px}
+
+/* Audio Controls */
+#audio-btn{
+  position:fixed;bottom:20px;right:20px;z-index:30;
+  width:42px;height:42px;border-radius:50%;
+  background:var(--glass);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--glass-border);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;
+}
+#audio-btn:hover{background:rgba(0,0,0,0.08);transform:scale(1.05)}
+#audio-btn svg{width:16px;height:16px;fill:var(--text2)}
+#audio-btn.muted svg{fill:var(--text3);opacity:0.5}
+#audio-note{
+  position:fixed;bottom:68px;right:20px;z-index:30;
+  font-family:var(--mono);font-size:9px;color:var(--text3);
+  background:var(--glass);backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--glass-border);border-radius:8px;
+  padding:4px 8px;pointer-events:none;letter-spacing:0.4px;
+  opacity:0;transition:opacity 0.3s;
+}
+#audio-note.show{opacity:1}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- Header -->
+<header id="header">
+  <div id="logo">
+    <div id="logo-mark"><svg viewBox="0 0 10 10"><polygon points="5,1 9,8 1,8"/></svg></div>
+    <h1>ShaderPortal</h1>
+    <span id="logo-badge">STUDIO v3.0</span>
+  </div>
+</header>
+
+<!-- Left: Shader Browser -->
+<nav id="shader-browser" class="glass">
+  <div id="sb-label">Shader Library</div>
+  <div id="shader-list"></div>
+</nav>
+
+<!-- Right: Control Deck -->
+<aside id="deck" class="glass">
+  <div class="deck-header">
+    <div class="deck-title" id="deck-title">Quantum Refraction</div>
+    <div class="deck-sub" id="deck-desc">Mouse-warped noise fields</div>
+  </div>
+  <div id="deck-controls"></div>
+  <hr class="divider">
+  <span class="preset-label">Quick Presets</span>
+  <div class="preset-grid" id="preset-grid"></div>
+</aside>
+
+<!-- Bottom Bar -->
+<div id="bottom-bar" class="glass">
+  <div class="stat"><span class="stat-label">X</span><span class="stat-val" id="s-x">0.50</span></div>
+  <div class="stat"><span class="stat-label">Y</span><span class="stat-val" id="s-y">0.50</span></div>
+  <div class="stat"><span class="stat-label">Velocity</span><span class="stat-val" id="s-vel">0.00</span></div>
+  <div class="stat"><span class="stat-label">Shader</span><span class="stat-val" id="s-shader" style="font-size:10px">—</span></div>
+  <div class="stat"><span class="stat-label">FPS</span><span class="stat-val" id="s-fps">60</span></div>
+</div>
+
+<!-- Audio Button -->
+<button id="audio-btn" title="Toggle ambient melody">
+  <svg id="audio-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+    <path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+  </svg>
+</button>
+<div id="audio-note">♩ ambient melody</div>
+<script>
+const VERTEX = 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
+
+const NOISE_LIB = `
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec2 mod289v(vec2 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec3 permute(vec3 x){return mod289((x*34.0+1.0)*x);}
+float snoise(vec2 v){
+  const vec4 C=vec4(0.211324865405187,0.366025403784439,-0.577350269189626,0.024390243902439);
+  vec2 i=floor(v+dot(v,C.yy));
+  vec2 x0=v-i+dot(i,C.xx);
+  vec2 i1=(x0.x>x0.y)?vec2(1,0):vec2(0,1);
+  vec4 x12=x0.xyxy+C.xxzz; x12.xy-=i1; i=mod289v(i);
+  vec3 p=permute(permute(i.y+vec3(0,i1.y,1))+i.x+vec3(0,i1.x,1));
+  vec3 m=max(0.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.0);
+  m=m*m*m*m;
+  vec3 x=2.0*fract(p*C.www)-1.0;
+  vec3 h=abs(x)-0.5;
+  vec3 a0=x-floor(x+0.5);
+  m*=(1.79284291400159-0.85373472095314*(a0*a0+h*h));
+  vec3 g; g.x=a0.x*x0.x+h.x*x0.y; g.yz=a0.yz*x12.xz+h.yz*x12.yw;
+  return 130.0*dot(m,g);
+}
+float fbm(vec2 p,int oct){
+  float v=0.0,a=0.5;
+  for(int i=0;i<8;i++){
+    if(i>=oct)break;
+    v+=a*snoise(p); p*=2.1; a*=0.5;
+  }
+  return v;
+}
+`;
+
+const SHADERS = [
+
+// 0 ─ QUANTUM REFRACTION (original, enhanced)
+{
+  name:"Quantum Refraction", tag:"warped noise", dot:"#7c9ef5",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_scale,u_force,u_gravity,u_chroma,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*(u_res.x/u_res.y),u_mouse.y);
+  float md=distance(uv,mu);
+  float t=u_time*u_speed;
+  float n1=snoise(uv*u_scale+vec2(t*0.08,t*0.04));
+  float n2=snoise(uv*(u_scale*1.8)-vec2(t*0.05,-t*0.07));
+  float df=u_force+u_vel*1.5;
+  vec2 wf=uv+vec2(n1*0.2*df)*(1.0-smoothstep(0.0,1.2,md));
+  wf=mix(wf,mu,smoothstep(1.5,0.0,md)*u_gravity);
+  float f1=snoise(wf*1.5+t*0.05);
+  float f2=snoise(wf*2.8-t*0.03);
+  vec3 bg=vec3(0.97,0.97,0.98);
+  vec3 cQ=vec3(0.94,0.84,0.89);
+  vec3 cS=vec3(0.71,0.81,0.96);
+  vec3 cD=vec3(0.38,0.44,0.82);
+  vec3 col=mix(bg,cS,clamp(f1*1.2*u_chroma,0.0,1.0));
+  col=mix(col,cQ,clamp(f2*0.9*u_chroma,0.0,1.0));
+  float gw=smoothstep(0.65,0.0,md);
+  col=mix(col,cD,gw*(0.3+u_vel*0.5)*(f1+f2));
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.15;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Time Flow",min:0.1,max:4,step:0.1,val:1.0,fmt:"x"},
+    {id:"scale",name:"Density",min:0.5,max:6,step:0.1,val:2.5,fmt:""},
+    {id:"force",name:"Distortion Force",min:0,max:1.5,step:0.05,val:0.5,fmt:""},
+    {id:"gravity",name:"Core Gravity",min:0,max:1,step:0.02,val:0.3,fmt:""},
+    {id:"chroma",name:"Chroma Spread",min:0.1,max:2,step:0.05,val:0.8,fmt:""},
+  ],
+  presets:[
+    {name:"Cosmic Silk",tag:"dreamy",v:[0.3,4.5,1.2,0.1,1.5]},
+    {name:"Heavy Nebula",tag:"dense",v:[2.5,1.2,0.4,0.8,0.4]},
+    {name:"Pulse Storm",tag:"intense",v:[3.0,3.0,1.2,0.6,1.8]},
+    {name:"Ice Crystal",tag:"cold",v:[0.5,5.5,0.3,0.05,0.4]},
+  ]
+},
+
+// 1 ─ AURORA BOREALIS
+{
+  name:"Aurora Borealis", tag:"northern lights", dot:"#5effa0",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_bands,u_ripple,u_glow,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res;
+  vec2 mu=u_mouse;
+  float t=u_time*u_speed*0.3;
+  float y=uv.y;
+  float nx=fbm(vec2(uv.x*u_bands+t*0.4,t*0.2),5);
+  float ny=fbm(vec2(uv.x*u_bands*1.3-t*0.3,t*0.15+0.5),5);
+  float curtain=smoothstep(0.0,0.7,y+nx*0.3*u_ripple)
+               *smoothstep(1.0,0.6,y+ny*0.25*u_ripple);
+  float mx=smoothstep(0.5,0.0,abs(uv.x-u_mouse.x)*3.0);
+  curtain*=(0.8+mx*0.5*(1.0+u_vel*3.0));
+  vec3 black=vec3(0.01,0.015,0.04);
+  vec3 green=vec3(0.05,0.98,0.45)*u_glow;
+  vec3 teal= vec3(0.0,0.80,0.90)*u_glow;
+  vec3 violet=vec3(0.60,0.1,1.0)*u_glow;
+  float band1=smoothstep(0.0,0.5,fbm(vec2(uv.x*2.0+t,0.3),3)*0.5+0.5);
+  float band2=smoothstep(0.0,0.5,fbm(vec2(uv.x*2.0-t*0.7,0.8),3)*0.5+0.5);
+  vec3 aurora=mix(green,teal,band1);
+  aurora=mix(aurora,violet,band2*0.55);
+  vec3 col=mix(black,aurora,curtain*1.1);
+  float stars=step(0.994,fract(sin(dot(uv*350.0,vec2(127.1,311.7)))*43758.5));
+  col+=stars*vec3(0.9,0.95,1.0)*(1.0-curtain*0.9)*1.2;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Flow Speed",min:0.1,max:3,step:0.1,val:1.0,fmt:"x"},
+    {id:"bands",name:"Band Count",min:0.5,max:5,step:0.1,val:1.5,fmt:""},
+    {id:"ripple",name:"Ripple Depth",min:0,max:2,step:0.05,val:0.8,fmt:""},
+    {id:"glow",name:"Glow Intensity",min:0.3,max:2,step:0.05,val:1.0,fmt:""},
+  ],
+  presets:[
+    {name:"Soft Veil",tag:"gentle",v:[0.5,1.0,0.4,0.8]},
+    {name:"Storm Surge",tag:"intense",v:[2.5,3.5,1.8,1.6]},
+    {name:"Violet Sky",tag:"cosmic",v:[0.8,2.0,1.2,1.4]},
+    {name:"Green Sea",tag:"classic",v:[1.2,1.5,0.6,1.0]},
+  ]
+},
+
+// 2 ─ LIQUID MERCURY
+{
+  name:"Liquid Mercury", tag:"metallic fluid", dot:"#d4d4d4",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_viscosity,u_reflection,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed;
+  float md=distance(uv,mu);
+  float v=u_viscosity;
+  vec2 flow=uv;
+  for(int i=0;i<3;i++){
+    flow+=vec2(snoise(flow*2.1+t*0.1),snoise(flow*2.1-t*0.1))*0.15*v;
+  }
+  float ripple=snoise(flow*4.0-t*0.3)*(1.0-smoothstep(0.0,0.8,md));
+  float surface=fbm(flow*3.0+vec2(t*0.05,-t*0.04),4)*0.5+0.5;
+  float highlight=smoothstep(0.6,1.0,surface+ripple*0.4)*u_reflection;
+  float shadow=smoothstep(0.5,0.0,surface)*0.5;
+  vec3 metal=vec3(0.7,0.72,0.78);
+  vec3 bright=vec3(0.95,0.96,0.98)*u_reflection;
+  vec3 dark=vec3(0.15,0.16,0.2);
+  vec3 col=mix(dark,metal,surface);
+  col=mix(col,bright,highlight);
+  col-=shadow;
+  float pool=smoothstep(0.3,0.0,md)*(1.0+u_vel*2.0);
+  col=mix(col,vec3(0.98,0.99,1.0),pool*0.4);
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.2;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Flow Speed",min:0.1,max:3,step:0.1,val:0.8,fmt:"x"},
+    {id:"viscosity",name:"Viscosity",min:0.1,max:2,step:0.05,val:0.8,fmt:""},
+    {id:"reflection",name:"Reflectivity",min:0.5,max:2,step:0.05,val:1.2,fmt:""},
+  ],
+  presets:[
+    {name:"Mirror Pool",tag:"still",v:[0.3,0.3,1.8]},
+    {name:"Quicksilver",tag:"fast",v:[2.0,1.5,1.4]},
+    {name:"Dark Chrome",tag:"moody",v:[0.6,1.0,0.7]},
+    {name:"Platinum",tag:"bright",v:[1.0,0.5,2.0]},
+  ]
+},
+
+// 3 ─ PLASMA STORM
+{
+  name:"Plasma Storm", tag:"electric energy", dot:"#ff6b35",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_energy,u_turbulence,u_hue,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed;
+  float md=distance(uv,mu);
+  vec2 p=uv;
+  float plasma=0.0;
+  plasma+=sin(p.x*6.0*u_turbulence+t)*0.5+0.5;
+  plasma+=sin(p.y*4.0*u_turbulence-t*1.3)*0.5+0.5;
+  plasma+=sin((p.x+p.y)*5.0*u_turbulence+t*0.7)*0.5+0.5;
+  plasma+=sin(sqrt(dot(p-mu,p-mu))*8.0-t*2.0+fbm(p*3.0+t*0.1,3))*0.5+0.5;
+  plasma/=4.0;
+  plasma*=(0.7+u_vel*1.5*(1.0-smoothstep(0.0,0.5,md)));
+  float h=plasma+u_hue;
+  float r=sin(h*3.14159)*0.5+0.5;
+  float g=sin(h*3.14159+2.094)*0.5+0.5;
+  float b=sin(h*3.14159+4.189)*0.5+0.5;
+  vec3 col=vec3(r,g,b)*u_energy;
+  col=mix(col,vec3(1.0,0.9,0.7),smoothstep(0.35,0.0,md)*u_vel*0.8);
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col*=1.0-dot(cd,cd)*0.5;
+  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}`,
+  params:[
+    {id:"speed",name:"Time Speed",min:0.1,max:4,step:0.1,val:1.2,fmt:"x"},
+    {id:"energy",name:"Energy",min:0.3,max:1.5,step:0.05,val:0.85,fmt:""},
+    {id:"turbulence",name:"Turbulence",min:0.3,max:3,step:0.05,val:1.0,fmt:""},
+    {id:"hue",name:"Hue Shift",min:0,max:3.14,step:0.05,val:0.0,fmt:""},
+  ],
+  presets:[
+    {name:"Solar Wind",tag:"warm",v:[1.5,1.0,1.2,0.3]},
+    {name:"Acid Rain",tag:"neon",v:[2.0,1.3,2.0,1.6]},
+    {name:"Ice Plasma",tag:"cold",v:[0.8,0.7,0.8,2.1]},
+    {name:"Seizure",tag:"wild",v:[3.5,1.5,2.5,0.0]},
+  ]
+},
+
+// 4 ─ DEEP SEA BIOLUMINESCENCE
+{
+  name:"Deep Sea", tag:"bioluminescence", dot:"#00ffe5",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_depth,u_bloom,u_current,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed*0.4;
+  float md=distance(uv,mu);
+  vec2 flow=uv+vec2(snoise(uv*2.0+t*0.2),snoise(uv*2.0+t*0.2+5.0))*0.06*u_current;
+  float n1=fbm(flow*u_depth+t*0.1,4)*0.5+0.5;
+  float n2=fbm(flow*u_depth*2.0-t*0.07+3.0,3)*0.5+0.5;
+  float orb=smoothstep(0.4,0.0,md)*(1.0+u_vel*3.0);
+  vec3 ocean=vec3(0.0,0.04,0.09);
+  vec3 bio1=vec3(0.0,0.9,0.7)*u_bloom;
+  vec3 bio2=vec3(0.0,0.4,1.0)*u_bloom;
+  vec3 bio3=vec3(0.8,0.0,1.0)*u_bloom*0.5;
+  float glow1=pow(n1,3.0)*smoothstep(0.4,0.8,n1);
+  float glow2=pow(n2,4.0)*smoothstep(0.5,0.9,n2);
+  vec3 col=ocean;
+  col+=bio1*glow1;
+  col+=bio2*glow2;
+  col+=bio3*orb*(n1+n2)*0.3;
+  float particle=step(0.992,fract(sin(dot(uv*200.0,vec2(12.9,78.2)))*43758.5+t*0.01));
+  col+=vec3(0.0,0.8,1.0)*particle*0.5;
+  col=mix(col,vec3(0.0,0.8,0.9),orb*0.5);
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col*=1.0-dot(cd,cd)*0.4;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Current Speed",min:0.1,max:3,step:0.1,val:1.0,fmt:"x"},
+    {id:"depth",name:"Depth Scale",min:0.5,max:5,step:0.1,val:2.0,fmt:""},
+    {id:"bloom",name:"Bloom Intensity",min:0.1,max:3,step:0.05,val:1.0,fmt:""},
+    {id:"current",name:"Water Current",min:0,max:2,step:0.05,val:0.6,fmt:""},
+  ],
+  presets:[
+    {name:"Hadal Zone",tag:"deep",v:[0.3,4.0,0.6,0.2]},
+    {name:"Jellyfish",tag:"gentle",v:[0.6,2.0,1.8,0.4]},
+    {name:"Rave Reef",tag:"wild",v:[2.5,3.0,2.5,1.5]},
+    {name:"Plankton",tag:"particles",v:[1.5,1.5,2.0,1.0]},
+  ]
+},
+
+// 5 ─ MOLTEN GOLD
+{
+  name:"Molten Gold", tag:"liquid metal", dot:"#fbbf24",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_heat,u_pour,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed;
+  float md=distance(uv,mu);
+  vec2 p=uv;
+  for(int i=0;i<4;i++){
+    p+=vec2(snoise(p*2.0+t*0.12+float(i)),snoise(p*2.0-t*0.1+float(i)*1.7))*0.08*u_pour;
+  }
+  float lava=fbm(p*2.5+t*0.08,5)*0.5+0.5;
+  float crack=fbm(p*6.0-t*0.05,3)*0.5+0.5;
+  float hot=smoothstep(0.0,0.5,md);
+  vec3 dark=vec3(0.06,0.02,0.0);
+  vec3 magma=vec3(0.8,0.1,0.0);
+  vec3 gold=vec3(1.0,0.72,0.0)*u_heat;
+  vec3 white=vec3(1.0,0.95,0.7)*u_heat;
+  vec3 col=mix(dark,magma,pow(lava,1.5));
+  col=mix(col,gold,pow(lava,2.5));
+  col=mix(col,white,step(0.82,lava));
+  col*=mix(1.0,0.3,hot*(1.0-smoothstep(0.0,0.7,md)));
+  float pour=smoothstep(0.4,0.0,md)*(1.0+u_vel*2.0);
+  col=mix(col,white,pour*0.7);
+  float seam=step(0.92,crack); col=mix(col,white*1.5,seam*smoothstep(0.8,1.0,lava)*0.6);
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.3;
+  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}`,
+  params:[
+    {id:"speed",name:"Flow Speed",min:0.1,max:3,step:0.1,val:0.9,fmt:"x"},
+    {id:"heat",name:"Heat Intensity",min:0.3,max:2,step:0.05,val:1.0,fmt:""},
+    {id:"pour",name:"Viscosity",min:0.1,max:2,step:0.05,val:0.8,fmt:""},
+  ],
+  presets:[
+    {name:"Slow Lava",tag:"viscous",v:[0.3,0.8,0.3]},
+    {name:"Forge",tag:"intense",v:[1.8,1.8,1.2]},
+    {name:"White Hot",tag:"max heat",v:[1.5,2.0,0.6]},
+    {name:"Cooling",tag:"dark",v:[0.5,0.5,1.5]},
+  ]
+},
+
+// 6 ─ FRACTAL INFINITY
+{
+  name:"Fractal Infinity", tag:"mandelbrot zoom", dot:"#a78bfa",
+  frag: `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_zoom,u_iter,u_palette,u_vel;
+void main(){
+  vec2 uv=(gl_FragCoord.xy/u_res-0.5)*vec2(u_res.x/u_res.y,1.0);
+  float t=u_time*u_speed*0.05;
+  float zoom=pow(2.0,u_zoom+sin(t)*0.5);
+  vec2 center=vec2(-0.7269+u_mouse.x*0.1-0.05, 0.1889+u_mouse.y*0.1-0.05);
+  vec2 c=uv/zoom+center;
+  vec2 z=vec2(0.0);
+  float iter=0.0;
+  float maxI=floor(u_iter*80.0);
+  for(float i=0.0;i<80.0;i++){
+    if(i>=maxI)break;
+    if(dot(z,z)>4.0)break;
+    z=vec2(z.x*z.x-z.y*z.y,2.0*z.x*z.y)+c;
+    iter=i;
+  }
+  float smooth_iter=(iter-log2(log2(dot(z,z))))/maxI;
+  float h=smooth_iter*u_palette+t*0.2;
+  vec3 col=vec3(0.0);
+  if(iter<maxI-1.0){
+    col=vec3(
+      sin(h*6.28318+0.0)*0.5+0.5,
+      sin(h*6.28318+2.094)*0.5+0.5,
+      sin(h*6.28318+4.189)*0.5+0.5
+    );
+    col=pow(col,vec3(0.8));
+  }
+  vec2 mouseWorld=(u_mouse-0.5)*0.1;
+  float orb=smoothstep(0.08,0.0,distance(uv/zoom,mouseWorld))*(u_vel*3.0);
+  col+=vec3(0.5,0.3,1.0)*orb;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Drift Speed",min:0.0,max:2,step:0.05,val:0.5,fmt:"x"},
+    {id:"zoom",name:"Zoom Depth",min:0,max:8,step:0.1,val:3.0,fmt:""},
+    {id:"iter",name:"Detail Level",min:0.2,max:1.0,step:0.01,val:0.7,fmt:""},
+    {id:"palette",name:"Color Cycle",min:0.5,max:6,step:0.1,val:2.0,fmt:""},
+  ],
+  presets:[
+    {name:"Classic",tag:"standard",v:[0.3,3.0,0.8,2.0]},
+    {name:"Deep Dive",tag:"zoomed",v:[0.2,7.5,1.0,3.0]},
+    {name:"Rainbow",tag:"colorful",v:[0.5,4.0,0.9,0.8]},
+    {name:"Fast Spin",tag:"spinning",v:[2.0,2.5,0.6,5.0]},
+  ]
+},
+
+// 7 ─ VOID PORTAL
+{
+  name:"Void Portal", tag:"black hole", dot:"#1e1e2e",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_warp,u_rings,u_pull,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res-0.5; uv.x*=u_res.x/u_res.y;
+  vec2 mu=u_mouse-0.5; mu.x*=u_res.x/u_res.y;
+  float t=u_time*u_speed;
+  float r=length(uv);
+  float angle=atan(uv.y,uv.x)+t*0.2*sign(uv.x);
+  float mr=length(uv-mu);
+  vec2 warped=uv*(1.0+u_pull/(r*r+0.1)*0.05);
+  warped+=mu*u_pull*0.3*(1.0/(mr+0.2));
+  // Space warp: twist coordinates by u_warp
+  float warpAngle=u_warp*0.8*(1.0-smoothstep(0.0,0.8,r));
+  float cosW=cos(warpAngle); float sinW=sin(warpAngle);
+  warped=vec2(warped.x*cosW-warped.y*sinW, warped.x*sinW+warped.y*cosW);
+  float nr=length(warped);
+  float na=atan(warped.y,warped.x);
+  float ring=sin(nr*u_rings*6.28318-t*2.0)*0.5+0.5;
+  ring*=smoothstep(1.0,0.05,nr);
+  float n1=snoise(vec2(na*3.0,nr*4.0)+t*0.3)*0.5+0.5;
+  float accretion=ring*n1;
+  vec3 void_c=vec3(0.0);
+  vec3 glow=vec3(1.0,0.45,0.0);
+  vec3 blue=vec3(0.2,0.5,1.0);
+  vec3 white=vec3(1.0,0.95,0.85);
+  vec3 col=mix(void_c,glow,accretion*0.7);
+  col=mix(col,blue,smoothstep(0.3,0.6,nr)*fbm(warped*3.0+t*0.1,3)*0.5+0.5);
+  col+=white*smoothstep(0.98,1.0,ring)*accretion;
+  float core=smoothstep(0.12,0.0,nr);
+  col=mix(col,void_c,core);
+  float mouseGlow=smoothstep(0.4,0.0,mr)*(1.0+u_vel*2.0);
+  col+=vec3(0.6,0.3,1.0)*mouseGlow*0.5;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Rotation Speed",min:0.1,max:3,step:0.1,val:1.0,fmt:"x"},
+    {id:"warp",name:"Space Warp",min:0,max:2,step:0.05,val:0.8,fmt:""},
+    {id:"rings",name:"Ring Count",min:1,max:8,step:0.5,val:3.0,fmt:""},
+    {id:"pull",name:"Gravity Pull",min:0,max:1,step:0.02,val:0.3,fmt:""},
+  ],
+  presets:[
+    {name:"Singularity",tag:"dark",v:[0.5,1.5,4.0,0.6]},
+    {name:"Wormhole",tag:"spiral",v:[2.0,0.5,2.0,0.2]},
+    {name:"Quasar",tag:"bright",v:[1.5,1.0,6.0,0.1]},
+    {name:"Event Horizon",tag:"intense",v:[0.8,2.0,5.0,0.8]},
+  ]
+},
+
+// 8 ─ RETRO SYNTHWAVE
+{
+  name:"Synthwave Grid", tag:"retro future", dot:"#f472b6",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_perspective,u_glow,u_scanline,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res;
+  float t=u_time*u_speed*0.4;
+  vec2 sky=uv;
+  vec2 ground=uv;
+  vec3 col=vec3(0.0);
+  float horizon=0.45+u_mouse.y*0.1;
+
+  if(uv.y>horizon){
+    // Sky with gradient
+    float h=(uv.y-horizon)/(1.0-horizon);
+    vec3 skyTop=vec3(0.05,0.0,0.15);
+    vec3 skyHor=vec3(0.6,0.0,0.4);
+    col=mix(skyHor,skyTop,h);
+    // Sun disc
+    vec2 sunPos=vec2(0.5+u_mouse.x*0.2-0.1, horizon+0.18);
+    float sunD=length(uv-sunPos);
+    float sun=smoothstep(0.12,0.1,sunD);
+    vec3 sunC=vec3(1.0,0.4,0.1)*u_glow;
+    col=mix(col,sunC,sun);
+    // Horizontal scanlines on sun
+    float sunLines=step(0.5,fract((uv.y-sunPos.y)*40.0))*smoothstep(0.14,0.08,sunD);
+    col=mix(col,vec3(0.5,0.0,0.2),sunLines*0.9);
+    // Stars
+    float star=step(0.997,fract(sin(dot(uv*500.0,vec2(127.1,311.7)))*43758.5));
+    col+=star*vec3(0.9,0.8,1.0)*0.8;
+  } else {
+    // Grid floor
+    float d=(horizon-uv.y);
+    float perspective=d/horizon;
+    float p=pow(perspective,u_perspective);
+    vec2 guv=vec2(uv.x-0.5, p);
+    guv.x+=snoise(vec2(t*0.5,p*2.0))*0.02*(1.0+u_vel*3.0);
+    float gx=fract(guv.x*8.0);
+    float gz=fract(guv.y*6.0+t*0.8);
+    float line=min(smoothstep(0.0,0.04,gx),smoothstep(1.0,0.96,gx));
+    line=min(line,min(smoothstep(0.0,0.04,gz),smoothstep(1.0,0.96,gz)));
+    line=1.0-line;
+    float fade=smoothstep(0.0,0.3,perspective);
+    vec3 gridC=vec3(0.95,0.05,0.6)*u_glow;
+    vec3 floorC=vec3(0.02,0.0,0.06);
+    col=mix(floorC,gridC*line,fade*line);
+  }
+  // Scanlines
+  col*=1.0-step(0.5,fract(uv.y*u_res.y*0.5))*u_scanline*0.15;
+  // Vignette
+  vec2 cd=uv-0.5; col*=1.0-dot(cd,cd)*0.7;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Grid Speed",min:0.1,max:4,step:0.1,val:1.5,fmt:"x"},
+    {id:"perspective",name:"Perspective",min:0.5,max:3,step:0.05,val:1.2,fmt:""},
+    {id:"glow",name:"Neon Glow",min:0.3,max:2.5,step:0.05,val:1.2,fmt:""},
+    {id:"scanline",name:"Scanlines",min:0,max:1,step:0.05,val:0.5,fmt:""},
+  ],
+  presets:[
+    {name:"Outrun",tag:"classic",v:[1.5,1.2,1.2,0.5]},
+    {name:"Night Drive",tag:"dark",v:[2.5,0.8,0.8,0.8]},
+    {name:"Hyper Flash",tag:"intense",v:[3.5,2.0,2.0,0.3]},
+    {name:"Vaporwave",tag:"slow",v:[0.5,1.5,1.8,0.2]},
+  ]
+},
+
+// 9 ─ SILK THREADS
+{
+  name:"Silk Threads", tag:"fabric flow", dot:"#e879f9",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_threads,u_silk,u_shimmer,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed*0.2;
+  float md=distance(uv,mu);
+  vec2 flow=uv;
+  flow+=vec2(snoise(uv*1.5+t*0.3),snoise(uv*1.5+t*0.3+3.0))*0.15*(0.5+u_vel*2.0*(1.0-smoothstep(0.0,0.5,md)));
+  float s1=sin(flow.x*u_threads*6.28318+fbm(flow*2.0+t*0.2,3)*2.0)*0.5+0.5;
+  float s2=sin(flow.y*u_threads*5.0+fbm(flow*2.5-t*0.15+5.0,3)*1.5)*0.5+0.5;
+  float weave=mix(s1,s2,0.5);
+  float shine=pow(weave,u_silk*3.0);
+  float shim=snoise(flow*8.0+t*0.5)*0.5+0.5;
+  float shimmer=pow(shim,4.0)*shine*u_shimmer;
+  vec3 c1=vec3(0.95,0.88,0.96);
+  vec3 c2=vec3(0.6,0.4,0.85);
+  vec3 c3=vec3(0.95,0.5,0.8);
+  vec3 c4=vec3(0.4,0.6,0.95);
+  vec3 col=mix(c1,c2,s1);
+  col=mix(col,c3,s2*0.6);
+  col=mix(col,c4,fbm(flow*3.0+t*0.1,2)*0.5+0.5);
+  col+=vec3(1.0)*shimmer*0.6;
+  col=mix(col,vec3(0.98,0.96,1.0),smoothstep(0.3,0.0,md)*(0.4+u_vel));
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.1;
+  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}`,
+  params:[
+    {id:"speed",name:"Flow Speed",min:0.1,max:3,step:0.1,val:1.0,fmt:"x"},
+    {id:"threads",name:"Thread Density",min:0.5,max:5,step:0.1,val:2.0,fmt:""},
+    {id:"silk",name:"Silk Sheen",min:0.1,max:2,step:0.05,val:0.8,fmt:""},
+    {id:"shimmer",name:"Shimmer",min:0,max:3,step:0.05,val:1.0,fmt:""},
+  ],
+  presets:[
+    {name:"Velvet",tag:"rich",v:[0.5,1.5,1.5,0.5]},
+    {name:"Gossamer",tag:"sheer",v:[0.8,3.0,0.4,2.0]},
+    {name:"Woven",tag:"dense",v:[1.2,4.5,1.0,0.3]},
+    {name:"Iridescent",tag:"rainbow",v:[0.6,2.5,0.6,2.5]},
+  ]
+},
+
+// 10 ─ STORM CELLS
+{
+  name:"Storm Cells", tag:"weather system", dot:"#94a3b8",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_charge,u_rain,u_lightning,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed;
+  float md=distance(uv,mu);
+  vec2 p=uv;
+  float cloud=fbm(p*2.5+vec2(t*0.08,t*0.04),6)*0.5+0.5;
+  float storm=fbm(p*5.0-vec2(t*0.05,t*0.1)+3.0,4)*0.5+0.5;
+  float vortex=1.0-smoothstep(0.0,0.4,md);
+  float swirl=fbm(p*3.0+vec2(sin(atan(p.y-mu.y,p.x-mu.x)*3.0),cos(atan(p.y-mu.y,p.x-mu.x)*3.0))*vortex*u_charge,3)*0.5+0.5;
+  float rain=fract(uv.x*u_rain*50.0+snoise(vec2(floor(uv.x*50.0),t*2.0))*0.1);
+  float drop=step(0.96,rain)*(1.0-uv.y)*smoothstep(0.8,0.5,cloud);
+  float bolt=step(0.999,snoise(vec2(t*8.0,floor(uv.x*20.0)*3.0))*0.5+0.5);
+  bolt*=(1.0-smoothstep(0.0,0.5,abs(uv.x-0.5-(u_mouse.x-0.5)*0.3)))*u_lightning;
+  vec3 sky=vec3(0.12,0.15,0.22);
+  vec3 cloudC=vec3(0.28,0.30,0.38)*u_charge;
+  vec3 stormC=vec3(0.06,0.08,0.16);
+  vec3 rainC=vec3(0.5,0.6,0.8);
+  vec3 boltC=vec3(0.9,0.95,1.0);
+  vec3 col=mix(stormC,cloudC,cloud);
+  col=mix(col,sky,storm*0.4);
+  col=mix(col,vec3(0.15,0.2,0.35),swirl*vortex*0.5);
+  col+=rainC*drop*0.3;
+  col=mix(col,boltC,bolt);
+  col=mix(col,vec3(0.5,0.6,0.8),smoothstep(0.3,0.0,md)*u_vel*0.5);
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.3;
+  gl_FragColor=vec4(col,1.0);
+}`,
+  params:[
+    {id:"speed",name:"Storm Speed",min:0.1,max:4,step:0.1,val:1.5,fmt:"x"},
+    {id:"charge",name:"Charge",min:0.3,max:2,step:0.05,val:1.0,fmt:""},
+    {id:"rain",name:"Rain Density",min:0,max:1,step:0.02,val:0.4,fmt:""},
+    {id:"lightning",name:"Lightning",min:0,max:3,step:0.1,val:1.0,fmt:""},
+  ],
+  presets:[
+    {name:"Drizzle",tag:"light",v:[0.5,0.5,0.6,0.3]},
+    {name:"Typhoon",tag:"severe",v:[3.5,1.8,0.8,2.0]},
+    {name:"Dry Storm",tag:"electric",v:[2.0,1.5,0.0,3.0]},
+    {name:"Monsoon",tag:"rain",v:[1.5,1.0,1.0,0.5]},
+  ]
+},
+
+// 11 ─ IRIDESCENT SOAP
+{
+  name:"Soap Bubble", tag:"thin film iridescence", dot:"#bef264",
+  frag: NOISE_LIB + `
+uniform vec2 u_res,u_mouse; uniform float u_time,u_speed,u_film,u_surface,u_vel;
+void main(){
+  vec2 uv=gl_FragCoord.xy/u_res; uv.x*=u_res.x/u_res.y;
+  vec2 mu=vec2(u_mouse.x*u_res.x/u_res.y,u_mouse.y);
+  float t=u_time*u_speed*0.15;
+  float md=distance(uv,mu);
+  vec2 p=uv+vec2(snoise(uv*2.0+t),snoise(uv*2.0+t+4.0))*0.04*(1.0+u_vel*3.0*(1.0-smoothstep(0.0,0.4,md)));
+  float film=fbm(p*u_surface+t*0.3,5)*u_film;
+  float h1=sin(film*6.28318)*0.5+0.5;
+  float h2=sin(film*6.28318+2.094)*0.5+0.5;
+  float h3=sin(film*6.28318+4.189)*0.5+0.5;
+  float h4=sin(film*12.56637+1.0)*0.5+0.5;
+  float h5=sin(film*12.56637+3.14159)*0.5+0.5;
+  vec3 col=vec3(h1*0.9+0.1, h2*0.85+0.15, h3*0.9+0.1);
+  col=mix(col,vec3(h4,h5,h1),0.4);
+  col=mix(col,vec3(1.0)*fbm(p*6.0+t*0.5,2)*0.5+0.5,0.15);
+  float bubble=smoothstep(0.5,0.0,md);
+  col=mix(col,vec3(0.98,0.99,1.0),bubble*0.3*(1.0+u_vel));
+  col+=vec3(0.3,0.6,0.9)*pow(bubble,3.0)*0.4;
+  vec2 cd=gl_FragCoord.xy/u_res-0.5; col-=dot(cd,cd)*0.1;
+  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
+}`,
+  params:[
+    {id:"speed",name:"Flow Speed",min:0.1,max:3,step:0.1,val:1.0,fmt:"x"},
+    {id:"film",name:"Film Thickness",min:0.5,max:4,step:0.05,val:1.5,fmt:""},
+    {id:"surface",name:"Surface Scale",min:0.5,max:4,step:0.1,val:2.0,fmt:""},
+  ],
+  presets:[
+    {name:"Thin Film",tag:"delicate",v:[0.4,0.8,1.5]},
+    {name:"Thick Soap",tag:"vivid",v:[0.8,3.0,3.0]},
+    {name:"Fast Swirl",tag:"dynamic",v:[2.5,1.5,2.5]},
+    {name:"Oil Slick",tag:"oily",v:[0.3,2.5,1.0]},
+  ]
+},
+
+];
+
+// ══════════════════════════════════════════════════
+//  PURE WEBGL ENGINE — zero dependencies
+// ══════════════════════════════════════════════════
+(function(){
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+  if (!gl) { document.body.style.background='red'; return; }
+
+  // Global state — declared early so resize() can use it
+  let uState = { res:[0,0], mouse:[0.5,0.5], time:0, vel:0 };
+
+  // Resize canvas to fill window
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    canvas.width  = window.innerWidth  * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width  = window.innerWidth  + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    uState.res = [canvas.width, canvas.height];
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // Fullscreen triangle (covers -1..1 in both axes)
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER,
+    new Float32Array([-1,-1,  3,-1,  -1,3]),
+    gl.STATIC_DRAW);
+
+  const VS = 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }';
+
+  function compile(src, type){
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
+      console.error('GLSL error:', gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  }
+
+  function link(fragSrc){
+    const fSrc = 'precision mediump float;\n' + fragSrc;
+    const vs = compile(VS, gl.VERTEX_SHADER);
+    const fs = compile(fSrc, gl.FRAGMENT_SHADER);
+    if(!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){
+      console.error('Link error:', gl.getProgramInfoLog(prog));
+      return null;
+    }
+    return prog;
+  }
+
+  let paramVals = {};
+  let prog = null;
+  let posLoc = -1;
+  let curIdx = 0;
+  let progs = [];  // lazily compiled programs
+
+  function useProg(p){
+    prog = p;
+    if(!p) return;
+    gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    posLoc = gl.getAttribLocation(p, 'p');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  function u1(name, val){
+    const loc = gl.getUniformLocation(prog, name);
+    if(loc !== null) gl.uniform1f(loc, val);
+  }
+  function u2(name, a, b){
+    const loc = gl.getUniformLocation(prog, name);
+    if(loc !== null) gl.uniform2f(loc, a, b);
+  }
+
+  function drawFrame(){
+    if(!prog) return;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    u2('u_res',   uState.res[0], uState.res[1]);
+    u2('u_mouse', uState.mouse[0], uState.mouse[1]);
+    u1('u_time',  uState.time);
+    u1('u_vel',   uState.vel);
+    for(const [k,v] of Object.entries(paramVals)) u1('u_'+k, v);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // Expose switchShader globally
+  window.switchShader = function(idx){
+    if(!progs[idx]){
+      progs[idx] = link(SHADERS[idx].frag);
+    }
+    curIdx = idx;
+    const s = SHADERS[idx];
+    paramVals = {};
+    s.params.forEach(p => { paramVals[p.id] = p.val; });
+    useProg(progs[idx]);
+
+    document.querySelectorAll('.s-item').forEach((el,i)=>el.classList.toggle('active',i===idx));
+    document.getElementById('deck-title').textContent = s.name;
+    document.getElementById('deck-desc').textContent  = s.tag;
+    document.getElementById('s-shader').textContent   = s.name.split(' ')[0];
+    buildControls(s);
+    buildPresets(s);
+    if(window._melodyEngine) window._melodyEngine.switchShader(idx);
+  };
+
+  // ── UI ──────────────────────────────────────────
+  const shaderList  = document.getElementById('shader-list');
+  const deckCtrl    = document.getElementById('deck-controls');
+  const presetGrid  = document.getElementById('preset-grid');
+
+  SHADERS.forEach((s,i)=>{
+    const el = document.createElement('div');
+    el.className = 's-item'+(i===0?' active':'');
+    el.innerHTML = `<div class="s-dot" style="background:${s.dot}"></div>
+      <div class="s-info"><div class="s-name">${s.name}</div><div class="s-tag">${s.tag}</div></div>`;
+    el.addEventListener('click', ()=> window.switchShader(i));
+    shaderList.appendChild(el);
+  });
+
+  window.buildControls = function(s){
+    deckCtrl.innerHTML = '';
+    s.params.forEach(p=>{
+      const d = document.createElement('div');
+      d.className = 'ctrl-block';
+      d.innerHTML = `<div class="ctrl-top">
+        <span class="ctrl-name">${p.name}</span>
+        <span class="ctrl-val" id="v-${p.id}">${fmt(p.val,p.fmt)}</span>
+      </div>
+      <input type="range" id="p-${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.val}">`;
+      d.querySelector('input').addEventListener('input', e=>{
+        const v = parseFloat(e.target.value);
+        paramVals[p.id] = v;
+        document.getElementById('v-'+p.id).textContent = fmt(v, p.fmt);
+      });
+      deckCtrl.appendChild(d);
+    });
+  };
+
+  window.buildPresets = function(s){
+    presetGrid.innerHTML = '';
+    s.presets.forEach(pr=>{
+      const b = document.createElement('button');
+      b.className = 'preset-btn';
+      b.innerHTML = `<span class="p-name">${pr.name}</span><span class="p-tag">${pr.tag}</span>`;
+      b.addEventListener('click', ()=>{
+        s.params.forEach((p,i)=>{
+          if(i>=pr.v.length) return;
+          paramVals[p.id] = pr.v[i];
+          const inp = document.getElementById('p-'+p.id);
+          const lbl = document.getElementById('v-'+p.id);
+          if(inp){ inp.value=pr.v[i]; lbl.textContent=fmt(pr.v[i],p.fmt); }
+        });
+      });
+      presetGrid.appendChild(b);
+    });
+  };
+
+  function fmt(v,f){ return f==='x' ? v.toFixed(1)+'x' : v.toFixed(v<10?2:0); }
+
+  // ── MOUSE + LOOP ─────────────────────────────────
+  const tgt = {x:0.5, y:0.5};
+  let mx=0.5, my=0.5, lx=0.5, ly=0.5;
+  let vel=0, t0=performance.now(), fc=0, fpsT=0;
+
+  window.addEventListener('mousemove', e=>{
+    tgt.x = e.clientX/window.innerWidth;
+    tgt.y = 1 - e.clientY/window.innerHeight;
+    document.getElementById('s-x').textContent = tgt.x.toFixed(2);
+    document.getElementById('s-y').textContent = tgt.y.toFixed(2);
+    if(window._melodyEngine) window._melodyEngine.updateMouse(tgt.x, tgt.y, vel);
+  });
+
+  function loop(){
+    requestAnimationFrame(loop);
+    mx += (tgt.x-mx)*0.07; my += (tgt.y-my)*0.07;
+    const dx=mx-lx, dy=my-ly;
+    vel += (Math.sqrt(dx*dx+dy*dy) - vel)*0.1;
+    lx=mx; ly=my;
+    uState.mouse=[mx,my]; uState.vel=vel;
+    uState.time=(performance.now()-t0)/1000;
+    document.getElementById('s-vel').textContent=(vel*10).toFixed(2);
+    fc++;
+    const now=performance.now();
+    if(now-fpsT>500){
+      document.getElementById('s-fps').textContent=Math.round(fc*1000/(now-fpsT));
+      fc=0; fpsT=now;
+    }
+    drawFrame();
+  }
+
+  // Boot
+  window.switchShader(0);
+  loop();
+})();
+
+// ══════════════════════════════════════════════════
+//  AMBIENT MELODY ENGINE
+// ══════════════════════════════════════════════════
+(function(){
+const AUDIO_PROFILES = [
+  { name:"Quantum", scale:[0,2,4,7,9],       baseHz:220, tempo:1.8, reverb:4.0, filterBase:800,  filterRange:2000, waveform:"sine",    padWave:"triangle" },
+  { name:"Aurora",  scale:[0,2,4,7,11],      baseHz:174, tempo:2.4, reverb:6.0, filterBase:500,  filterRange:3000, waveform:"sine",    padWave:"sine"     },
+  { name:"Mercury", scale:[0,3,5,7,10],      baseHz:196, tempo:2.0, reverb:2.0, filterBase:1200, filterRange:1500, waveform:"sawtooth",padWave:"triangle" },
+  { name:"Plasma",  scale:[0,2,4,6,8,10],    baseHz:110, tempo:0.9, reverb:1.5, filterBase:1500, filterRange:3000, waveform:"sawtooth",padWave:"sawtooth" },
+  { name:"DeepSea", scale:[0,2,3,7,9],       baseHz:130, tempo:3.2, reverb:7.0, filterBase:300,  filterRange:800,  waveform:"sine",    padWave:"sine"     },
+  { name:"Gold",    scale:[0,2,4,6,7,9],     baseHz:165, tempo:1.6, reverb:2.5, filterBase:700,  filterRange:1800, waveform:"triangle",padWave:"triangle" },
+  { name:"Fractal", scale:[0,1,4,5,7,8,11],  baseHz:246, tempo:1.4, reverb:5.0, filterBase:900,  filterRange:4000, waveform:"sine",    padWave:"sine"     },
+  { name:"Void",    scale:[0,3,6,9],         baseHz: 98, tempo:2.8, reverb:8.0, filterBase:200,  filterRange:600,  waveform:"sine",    padWave:"sine"     },
+  { name:"Synth",   scale:[0,3,5,6,7,10],    baseHz:138, tempo:0.7, reverb:1.2, filterBase:1800, filterRange:2500, waveform:"sawtooth",padWave:"square"   },
+  { name:"Silk",    scale:[0,2,4,7,9],       baseHz:329, tempo:2.2, reverb:4.5, filterBase:1000, filterRange:2000, waveform:"triangle",padWave:"sine"     },
+  { name:"Storm",   scale:[0,1,3,5,7,8,10],  baseHz: 87, tempo:1.0, reverb:3.0, filterBase:250,  filterRange:1200, waveform:"sawtooth",padWave:"sawtooth" },
+  { name:"Soap",    scale:[0,2,4,6,8,10],    baseHz:293, tempo:2.6, reverb:6.5, filterBase:600,  filterRange:3500, waveform:"sine",    padWave:"triangle" },
+];
+
+class Melody {
+  constructor(){ this.ctx=null; this.active=false; this.muted=false;
+    this.prof=AUDIO_PROFILES[0]; this.padO=[]; this.padG=[]; this.seq=[]; this.ni=0; this._vs=0; }
+
+  async init(){
+    if(this.ctx) return;
+    this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+    this.master=this.ctx.createGain(); this.master.gain.setValueAtTime(0,this.ctx.currentTime);
+    this.master.gain.linearRampToValueAtTime(0.55,this.ctx.currentTime+2);
+    this.rev=this.ctx.createConvolver(); this._ir(this.prof.reverb);
+    this.flt=this.ctx.createBiquadFilter(); this.flt.type='lowpass';
+    this.flt.frequency.value=this.prof.filterBase; this.flt.Q.value=1.2;
+    const comp=this.ctx.createDynamicsCompressor();
+    comp.threshold.value=-18; comp.ratio.value=4;
+    this.flt.connect(this.rev); this.rev.connect(comp); comp.connect(this.master); this.master.connect(this.ctx.destination);
+    const dry=this.ctx.createGain(); dry.gain.value=0.3;
+    this.flt.connect(dry); dry.connect(comp);
+    this.active=true; this._pad(); this._sched();
+  }
+
+  _ir(sz){
+    if(!this.rev) return;
+    const len=this.ctx.sampleRate*(sz*0.8+0.5);
+    const b=this.ctx.createBuffer(2,len,this.ctx.sampleRate);
+    for(let c=0;c<2;c++){ const d=b.getChannelData(c);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5+sz*0.3); }
+    this.rev.buffer=b;
+  }
+
+  _pad(){
+    this.padO.forEach(o=>{try{o.stop();}catch(e){}});
+    this.padO=[]; this.padG=[];
+    const {scale,baseHz,padWave}=this.prof;
+    [scale[0], scale[Math.min(2,scale.length-1)], scale[0]+12].forEach((s,i)=>{
+      const o=this.ctx.createOscillator(); o.type=padWave;
+      o.frequency.value=baseHz*Math.pow(2,s/12);
+      o.detune.value=i===1?3:i===2?-2:0;
+      const g=this.ctx.createGain(); g.gain.value=i===0?0.06:0.035;
+      o.connect(g); g.connect(this.flt); o.start();
+      this.padO.push(o); this.padG.push(g);
+    });
+  }
+
+  _sched(){
+    if(!this.active) return;
+    if(!this.seq.length) this.seq=this._mkSeq();
+    const s=this.seq[this.ni%this.seq.length]; this.ni++;
+    if(this.ni%this.seq.length===0) this.seq=this._mkSeq();
+    if(!this.muted) this._note(s);
+    setTimeout(()=>this._sched(), this.prof.tempo*(0.9+this._vs*0.4)*1000);
+  }
+
+  _mkSeq(){
+    const pool=[]; const {scale}=this.prof;
+    for(let o=0;o<2;o++) scale.forEach(s=>pool.push(s+o*12));
+    const seq=[]; let d=1, pos=Math.floor(Math.random()*pool.length*0.4);
+    for(let i=0;i<8;i++){
+      pos=Math.max(0,Math.min(pool.length-1,pos+d*(1+Math.floor(Math.random()*3))));
+      seq.push(pool[pos]); if(Math.random()<0.3) d=-d;
+    }
+    return seq;
+  }
+
+  _note(semi){
+    const hz=this.prof.baseHz*Math.pow(2,semi/12);
+    const o=this.ctx.createOscillator(); o.type=this.prof.waveform; o.frequency.value=hz;
+    const g=this.ctx.createGain(); const now=this.ctx.currentTime;
+    const v=0.08+this._vs*0.14;
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(v,now+0.04);
+    g.gain.exponentialRampToValueAtTime(v*0.4,now+0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001,now+this.prof.tempo*1.2);
+    o.connect(g); g.connect(this.flt); o.start(now); o.stop(now+this.prof.tempo*1.5);
+  }
+
+  updateMouse(x,y,vel){
+    this._vs+=(vel-this._vs)*0.1;
+    if(!this.active||!this.flt) return;
+    this.flt.frequency.setTargetAtTime(this.prof.filterBase+y*this.prof.filterRange,this.ctx.currentTime,0.3);
+    if(vel>0.03&&Math.random()<0.3) this._note(this.prof.scale[Math.floor(Math.random()*this.prof.scale.length)]+12);
+  }
+
+  switchShader(idx){
+    this.prof=AUDIO_PROFILES[idx%AUDIO_PROFILES.length];
+    this.seq=[]; this.ni=0;
+    if(!this.active) return;
+    this._ir(this.prof.reverb); this._pad();
+    const el=document.getElementById('audio-note');
+    el.textContent='♩ '+this.prof.name; el.classList.add('show');
+    clearTimeout(this._nt); this._nt=setTimeout(()=>el.classList.remove('show'),2000);
+  }
+
+  async toggle(){
+    if(!this.ctx) await this.init();
+    this.muted=!this.muted;
+    const btn=document.getElementById('audio-btn');
+    const ico=document.getElementById('audio-icon');
+    if(this.muted){
+      this.master.gain.linearRampToValueAtTime(0.001,this.ctx.currentTime+0.4);
+      btn.classList.add('muted');
+      ico.innerHTML='<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+    } else {
+      this.master.gain.linearRampToValueAtTime(0.55,this.ctx.currentTime+0.6);
+      btn.classList.remove('muted');
+      ico.innerHTML='<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/><path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>';
+    }
+  }
+}
+
+const m = new Melody();
+window._melodyEngine = m;
+document.getElementById('audio-btn').addEventListener('click', ()=>m.toggle());
+})();
+
+</script>
+</body>
+</html>
